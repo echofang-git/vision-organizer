@@ -1,18 +1,20 @@
-# AI 视觉看图管家
+# AI Photo Steward
 
-上传图片，返回类别、核心文字摘要、结构化标签和文件重命名建议。
+Upload an image to get its category, a summary of its text, structured tags and a suggested file name.
 
-## 本地运行
+Live site: https://vision-organizer.ai-builders.space
+
+## Run locally
 
 ```bash
-cp .env.example .env   # 首次使用：填入 AI_BUILDER_TOKEN
-uv run app.py          # 打开 http://127.0.0.1:8010
+cp .env.example .env   # first time only: fill in AI_BUILDER_TOKEN
+uv run app.py          # open http://127.0.0.1:8010
 ```
 
-图片由后端发给 AI Builders 接口的 `gemini-3.8-flash` 识别，密钥只在后端读取。
+The backend sends images to `gemini-3.8-flash` through the AI Builders API. The API key is read only on the backend.
 
-## 云端部署
+## Deploy
 
-仓库包含 `Dockerfile`，监听平台注入的 `PORT`（默认 8000）。`AI_BUILDER_TOKEN` 由 AI Builders 平台自动注入，不要写进仓库。
+The repository includes a `Dockerfile` that listens on the `PORT` provided by the platform (8000 by default). The AI Builders platform injects `AI_BUILDER_TOKEN` automatically; do not put it in the repository.
 
-公开网址的每次识别都会消耗部署者的额度，所以默认每小时最多识别 60 次，可用环境变量 `MAX_CALLS_PER_HOUR` 调整。
+Every analysis on the public site uses the deployer's quota, so the app allows at most 60 analyses per hour by default. Set the `MAX_CALLS_PER_HOUR` environment variable to change this.

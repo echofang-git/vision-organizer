@@ -1,7 +1,7 @@
 [project]
 name = "vision-organizer"
 version = "0.1.0"
-description = "AI 视觉看图管家（本地运行）"
+description = "AI Photo Steward: categorize, summarize, tag and rename images"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi",

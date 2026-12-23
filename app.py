@@ -1,4 +1,4 @@
-"""AI 视觉看图管家：后端。密钥只在这里读取，不会发送到浏览器。"""
+"""AI Photo Steward backend. The API key is read only here and never sent to the browser."""
 
 import asyncio
 import base64
@@ -27,10 +27,11 @@ MODEL = "gemini-3.8-flash"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PORT", "8010"))
 MAX_BYTES = 10 * 1024 * 1024
-# 公开网址谁都能访问，而每次识别都消耗自己的额度，所以限制每小时总次数
+# Anyone can open the public URL and every analysis uses the owner's quota,
+# so cap the total number of calls per hour
 MAX_CALLS_PER_HOUR = int(os.getenv("MAX_CALLS_PER_HOUR", "60"))
 recent_calls: deque[float] = deque()
-# 云端只有 256 MB 内存，限制同时处理的图片数
+# The cloud instance has only 256 MB of RAM, so limit concurrent images
 slots = asyncio.Semaphore(3)
 
 log = logging.getLogger("uvicorn.error")
@@ -60,7 +61,7 @@ app = FastAPI(title="AI Photo Steward", docs_url=None, redoc_url=None, openapi_u
 
 @app.middleware("http")
 async def reject_large_body(request: Request, call_next):
-    # 在接收文件之前就拒绝过大的请求；多留 64 KB 给表单本身
+    # Reject oversized requests before receiving the file; allow 64 KB for the form itself
     length = request.headers.get("content-length", "")
     if request.method == "POST" and (
         not length.isdigit() or int(length) > MAX_BYTES + 64 * 1024
@@ -80,7 +81,7 @@ def take_quota() -> bool:
 
 
 def detect_image(data: bytes) -> tuple[str, str] | None:
-    """按文件头判断真实格式，返回 (MIME, 扩展名)。"""
+    """Detect the real format from the file header and return (MIME type, extension)."""
     if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg", ".jpg"
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -91,7 +92,7 @@ def detect_image(data: bytes) -> tuple[str, str] | None:
 
 
 def safe_filename(name: str, ext: str) -> str:
-    """去掉路径符号和系统不允许的字符，并补上扩展名。"""
+    """Remove path separators and characters file systems disallow, then add the extension."""
     name = re.sub(r"\.(jpe?g|png|webp)$", "", name.strip(), flags=re.I)
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f\s]+', "_", name)
     name = re.sub(r"_+", "_", name).strip("._")[:60]
@@ -105,7 +106,7 @@ def parse_analysis(content: str) -> Analysis:
 
 @app.post("/api/analyze")
 async def analyze(request: Request, file: UploadFile):
-    # 其他网站的页面不能借用本服务消耗额度
+    # Pages on other sites must not use up this service's quota
     if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
         raise HTTPException(403, "Cross-site requests are not allowed.")
 
@@ -131,7 +132,7 @@ async def recognize(file: UploadFile, token: str) -> dict:
     payload = {
         "model": MODEL,
         "temperature": 0.2,
-        # 该模型会先消耗一部分 token 思考，额度太小会返回空内容
+        # The model spends tokens on thinking first; a small limit can return empty content
         "max_tokens": 4096,
         "response_format": {"type": "json_object"},
         "messages": [
@@ -157,12 +158,12 @@ async def recognize(file: UploadFile, token: str) -> dict:
     except httpx.TimeoutException:
         raise HTTPException(504, "The AI model took too long to respond. Please try again.")
     except httpx.HTTPError as exc:
-        log.warning("模型请求失败: %s", type(exc).__name__)
+        log.warning("Model request failed: %s", type(exc).__name__)
         raise HTTPException(502, "Could not reach the AI model. Please try again later.")
 
     if resp.status_code != 200:
-        # 上游原文只写进本地日志，不转给浏览器
-        log.warning("模型接口返回 %s: %s", resp.status_code, resp.text[:500].replace(token, "***"))
+        # Upstream details go only to the server log, not to the browser
+        log.warning("Model API returned %s: %s", resp.status_code, resp.text[:500].replace(token, "***"))
         hint = {
             401: "The server's API key is invalid or expired.",
             403: "The server's API key cannot use this model.",
@@ -173,7 +174,7 @@ async def recognize(file: UploadFile, token: str) -> dict:
     try:
         result = parse_analysis(resp.json()["choices"][0]["message"]["content"] or "")
     except (KeyError, IndexError, TypeError, AttributeError, ValueError, ValidationError) as exc:
-        log.warning("模型返回内容无法解析: %s", type(exc).__name__)
+        log.warning("Could not parse the model response: %s", type(exc).__name__)
         raise HTTPException(502, "The AI model returned an incomplete answer. Please try again.")
 
     return {
@@ -193,6 +194,6 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 
 if __name__ == "__main__":
-    # 本地运行时只接受本机域名，避免其他网站借 DNS 重绑定访问
+    # For local runs, accept only local host names to prevent DNS rebinding
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     uvicorn.run(app, host=HOST, port=PORT)

@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const MAX_BYTES = 10 * 1024 * 1024;
-// 部署平台会拒绝约 1 MB 以上的请求，所以大图先在浏览器里缩小
+// The hosting platform rejects requests over about 1 MB, so shrink large images in the browser first
 const UPLOAD_BYTES = 900 * 1024;
 const EXTENSIONS = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
 const TYPES = Object.keys(EXTENSIONS);
@@ -44,7 +44,7 @@ async function shrink(file) {
       const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      // JPEG 没有透明通道，透明部分铺成白色
+      // JPEG has no transparency, so fill transparent areas with white
       context.fillStyle = "#fff";
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
@@ -60,10 +60,10 @@ async function shrink(file) {
 }
 
 function render(data, file) {
-  // 模型输出一律按纯文本显示
+  // Always show model output as plain text
   $("category").textContent = data.category;
   $("summary").textContent = data.summary;
-  // 上传的可能是缩小后的 JPEG，文件名仍用原图的扩展名
+  // The upload may be a shrunken JPEG, so keep the original image's extension
   $("filename").textContent = data.suggested_filename.replace(/\.[^.]+$/, EXTENSIONS[file.type]);
   $("tags").replaceChildren(...data.tags.map((tag) => {
     const row = document.createElement("tr");
