@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 视觉看图管家</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>AI 视觉看图管家</h1>
+      <p>上传一张图片，自动得到类别、文字摘要、标签和文件名建议。图片会发给 AI 模型识别，本网站不保存；请不要上传证件等敏感图片。</p>
+    </header>
+
+    <div class="columns">
+      <section aria-label="上传图片">
+        <label id="drop" class="drop">
+          <input id="file" type="file" accept="image/jpeg,image/png,image/webp">
+          <img id="preview" alt="所选图片预览" hidden>
+          <span id="prompt"><strong>选择图片</strong>，或拖到这里<small>JPG、PNG、WebP，最大 10 MB</small></span>
+        </label>
+        <p id="original" class="muted"></p>
+        <button id="submit" type="button" disabled>开始识别</button>
+      </section>
+
+      <section aria-label="识别结果">
+        <p id="status" class="muted" role="status">识别结果会显示在这里。</p>
+        <dl id="result" hidden>
+          <dt>图片类别</dt>
+          <dd id="category"></dd>
+          <dt>核心文字摘要</dt>
+          <dd id="summary"></dd>
+          <dt>结构化标签</dt>
+          <dd><table><tbody id="tags"></tbody></table></dd>
+          <dt>文件重命名建议</dt>
+          <dd class="rename"><code id="filename"></code><button id="copy" type="button" class="secondary">复制</button></dd>
+        </dl>
+      </section>
+    </div>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
