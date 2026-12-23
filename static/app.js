@@ -15,18 +15,18 @@ function setStatus(text, isError = false) {
 
 function choose(file) {
   if (!file || busy) return;
-  if (!TYPES.includes(file.type)) return setStatus("只支持 JPG、PNG 和 WebP 图片", true);
-  if (file.size > MAX_BYTES) return setStatus("图片超过 10 MB，请压缩后再试", true);
+  if (!TYPES.includes(file.type)) return setStatus("Only JPG, PNG and WebP images are supported.", true);
+  if (file.size > MAX_BYTES) return setStatus("The image is larger than 10 MB. Please use a smaller one.", true);
   current = file;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(file);
   $("preview").src = previewUrl;
   $("preview").hidden = false;
   $("prompt").hidden = true;
-  $("original").textContent = `原文件名：${file.name}`;
+  $("original").textContent = `Original name: ${file.name}`;
   $("result").hidden = true;
   $("submit").disabled = false;
-  setStatus("图片已选好，点击“开始识别”。");
+  setStatus("Image ready. Select “Analyze image” to start.");
 }
 
 async function shrink(file) {
@@ -35,7 +35,7 @@ async function shrink(file) {
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error("图片无法读取，文件可能已损坏");
+    throw new Error("This image can’t be read. The file may be damaged.");
   }
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -56,7 +56,7 @@ async function shrink(file) {
   } finally {
     bitmap.close();
   }
-  throw new Error("图片太大，无法自动缩小，请压缩后再试");
+  throw new Error("This image is too large to shrink automatically. Please use a smaller one.");
 }
 
 function render(data, file) {
@@ -83,20 +83,20 @@ async function submit() {
   busy = true;
   $("submit").disabled = $("file").disabled = true;
   $("result").hidden = true;
-  setStatus("正在识别，请稍候…");
+  setStatus("Analyzing…");
   try {
     const body = new FormData();
     body.append("file", await shrink(current), "image");
     const resp = await fetch("/api/analyze", { method: "POST", body });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      const fallback = resp.status === 413 ? "图片太大，请压缩后再试" : "识别失败，请重试";
+      const fallback = resp.status === 413 ? "The image is too large. Please use a smaller one." : "Analysis failed. Please try again.";
       throw new Error(typeof data.detail === "string" ? data.detail : fallback);
     }
     render(data, current);
-    setStatus("识别完成");
+    setStatus("Done");
   } catch (err) {
-    setStatus(err instanceof TypeError ? "连不上服务，请稍后重试" : err.message, true);
+    setStatus(err instanceof TypeError ? "Can’t reach the server. Please try again later." : err.message, true);
   } finally {
     busy = false;
     $("submit").disabled = $("file").disabled = false;
@@ -107,8 +107,8 @@ $("file").addEventListener("change", (e) => { choose(e.target.files[0]); e.targe
 $("submit").addEventListener("click", submit);
 $("copy").addEventListener("click", async () => {
   await navigator.clipboard.writeText($("filename").textContent);
-  $("copy").textContent = "已复制";
-  setTimeout(() => { $("copy").textContent = "复制"; }, 1500);
+  $("copy").textContent = "Copied";
+  setTimeout(() => { $("copy").textContent = "Copy"; }, 1500);
 });
 for (const type of ["dragover", "dragleave", "drop"]) {
   $("drop").addEventListener(type, (e) => {
