@@ -1,6 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const MAX_BYTES = 10 * 1024 * 1024;
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
+// 部署平台会拒绝约 1 MB 以上的请求，所以大图先在浏览器里缩小
+const UPLOAD_BYTES = 900 * 1024;
+const EXTENSIONS = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
+const TYPES = Object.keys(EXTENSIONS);
 let current = null;
 let previewUrl = null;
 let busy = false;
@@ -26,11 +29,42 @@ function choose(file) {
   setStatus("图片已选好，点击“开始识别”。");
 }
 
-function render(data) {
+async function shrink(file) {
+  if (file.size <= UPLOAD_BYTES) return file;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("图片无法读取，文件可能已损坏");
+  }
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  try {
+    for (const side of [2560, 2048, 1600, 1200, 800]) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      // JPEG 没有透明通道，透明部分铺成白色
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.88, 0.75]) {
+        const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
+        if (blob && blob.size <= UPLOAD_BYTES) return blob;
+      }
+    }
+  } finally {
+    bitmap.close();
+  }
+  throw new Error("图片太大，无法自动缩小，请压缩后再试");
+}
+
+function render(data, file) {
   // 模型输出一律按纯文本显示
   $("category").textContent = data.category;
   $("summary").textContent = data.summary;
-  $("filename").textContent = data.suggested_filename;
+  // 上传的可能是缩小后的 JPEG，文件名仍用原图的扩展名
+  $("filename").textContent = data.suggested_filename.replace(/\.[^.]+$/, EXTENSIONS[file.type]);
   $("tags").replaceChildren(...data.tags.map((tag) => {
     const row = document.createElement("tr");
     const name = document.createElement("th");
@@ -52,11 +86,14 @@ async function submit() {
   setStatus("正在识别，请稍候…");
   try {
     const body = new FormData();
-    body.append("file", current);
+    body.append("file", await shrink(current), "image");
     const resp = await fetch("/api/analyze", { method: "POST", body });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(typeof data.detail === "string" ? data.detail : "识别失败，请重试");
-    render(data);
+    if (!resp.ok) {
+      const fallback = resp.status === 413 ? "图片太大，请压缩后再试" : "识别失败，请重试";
+      throw new Error(typeof data.detail === "string" ? data.detail : fallback);
+    }
+    render(data, current);
     setStatus("识别完成");
   } catch (err) {
     setStatus(err instanceof TypeError ? "连不上服务，请稍后重试" : err.message, true);
